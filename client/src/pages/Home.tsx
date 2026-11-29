@@ -20,7 +20,7 @@ import {
   UsersRound,
 } from "lucide-react";
 
-type Screen = "login" | "welcome" | "signup" | "search" | "filters" | "profile" | "pro";
+type Screen = "login" | "welcome" | "signup" | "search" | "filters" | "profile" | "schedule" | "booking" | "confirmed" | "appointments" | "review" | "pro";
 
 type Professional = {
   id: number;
@@ -63,7 +63,8 @@ export default function Home() {
   const [selectedProfessional, setSelectedProfessional] = useState(professionals[0]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas as categorias");
-  const [bookingDone, setBookingDone] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("20/08/2026");
+  const [selectedTime, setSelectedTime] = useState("15:00");
 
   const filteredProfessionals = professionals.filter(item => {
     const text = `${item.name} ${item.specialty} ${item.location}`.toLocaleLowerCase("pt-BR");
@@ -76,8 +77,7 @@ export default function Home() {
   };
 
   const book = () => {
-    setBookingDone(true);
-    toast.success("Agendamento enviado", { description: `Solicitação para ${selectedProfessional.name}.` });
+    toast.success("Agendamento confirmado", { description: `Seu horário com ${selectedProfessional.name} foi reservado.` });
   };
 
   return <div className="prototype-shell"><div className="prototype-phone">
@@ -86,7 +86,12 @@ export default function Home() {
     {screen === "signup" && <SignupPage onBack={() => setScreen("welcome")} onComplete={() => setScreen("search")} />}
     {screen === "search" && <SearchPage query={query} setQuery={setQuery} professionals={filteredProfessionals} onFilter={() => setScreen("filters")} onOpen={openProfile} onPro={() => setScreen("pro")} />}
     {screen === "filters" && <FiltersPage category={category} setCategory={setCategory} onBack={() => setScreen("search")} onApply={() => setScreen("search")} />}
-    {screen === "profile" && <ProfilePage professional={selectedProfessional} bookingDone={bookingDone} onBack={() => { setBookingDone(false); setScreen("search"); }} onBook={book} />}
+    {screen === "profile" && <ProfilePage professional={selectedProfessional} onBack={() => setScreen("search")} onBook={() => setScreen("schedule")} />}
+    {screen === "schedule" && <SchedulePage professional={selectedProfessional} date={selectedDate} time={selectedTime} setDate={setSelectedDate} setTime={setSelectedTime} onBack={() => setScreen("profile")} onContinue={() => setScreen("booking")} />}
+    {screen === "booking" && <BookingPage professional={selectedProfessional} date={selectedDate} time={selectedTime} onBack={() => setScreen("schedule")} onConfirm={() => { book(); setScreen("confirmed"); }} />}
+    {screen === "confirmed" && <ConfirmationPage professional={selectedProfessional} date={selectedDate} time={selectedTime} onViewAppointments={() => setScreen("appointments")} />}
+    {screen === "appointments" && <AppointmentsPage onBack={() => setScreen("search")} onReview={() => setScreen("review")} />}
+    {screen === "review" && <ReviewPage professional={selectedProfessional} onBack={() => setScreen("appointments")} onSubmit={() => { toast.success("Avaliação enviada"); setScreen("appointments"); }} />}
     {screen === "pro" && <ProfessionalPage onBack={() => setScreen("search")} />}
   </div></div>;
 }
@@ -111,8 +116,31 @@ function FiltersPage({ category, setCategory, onBack, onApply }: { category: str
   return <PrototypePage className="filters-page"><PageBack onClick={onBack} /><div className="filter-logo"><BrandLogo compact /></div><h1 className="prototype-title left-title">Encontre seu profissional</h1><p className="prototype-subtitle left-subtitle">Refine sua busca para encontrar o melhor atendimento.</p><div className="mini-label">Categoria</div><div className="filter-fields"><button className="select-prototype" type="button" onClick={() => setCategory(category === "Cabelo" ? "Todas as categorias" : "Cabelo")}>{category}<ChevronDown size={15} /></button><button className="select-prototype" type="button" onClick={() => setCategory(category === "Unhas" ? "Todas as categorias" : "Unhas")}>{category === "Cabelo" ? "Unhas" : "Tipo de atendimento"}<ChevronDown size={15} /></button><button className="select-prototype" type="button"><MapPin size={14} /> Pedro II - PI <ChevronDown size={15} /></button></div><div className="mini-label distance-label">Distância</div><input className="distance-range" type="range" min="1" max="20" defaultValue="8" /><div className="range-labels"><span>Até 5 km</span><span>Até 20 km</span></div><PurpleButton onClick={onApply}>CONFIRMAR</PurpleButton></PrototypePage>;
 }
 
-function ProfilePage({ professional, bookingDone, onBack, onBook }: { professional: Professional; bookingDone: boolean; onBack: () => void; onBook: () => void }) {
-  return <PrototypePage className="profile-page"><PageBack onClick={onBack} /><div className="profile-hero"><span className={`profile-avatar ${professional.color}`}>{professional.initials}</span><div><h1>{professional.name}</h1><p>{professional.specialty}</p><span className="profile-rating"><Star size={12} fill="currentColor" /> {professional.rating} · 24 avaliações</span></div><Heart className="profile-heart" size={20} /></div><div className="profile-section"><h2>Sobre o profissional</h2><p>Especialista em cuidados de beleza, com atendimento acolhedor e experiência para cuidar de você.</p></div><div className="profile-section"><h2>Serviços</h2>{professional.services.map(service => <div className="service-line" key={service.name}><span>{service.name}</span><strong>{service.price}</strong></div>)}</div><div className="profile-section"><h2>Informações de acessibilidade</h2><div className="accessibility-lines">{professional.accessibility.map(item => <span key={item}><Check size={13} /> {item}</span>)}</div></div><div className="profile-booking"><div><CalendarDays size={16} /><span>Escolha um horário disponível</span></div><div className="booking-options"><button type="button" className="booking-option selected">Hoje<br /><b>14:30</b></button><button type="button" className="booking-option">Amanhã<br /><b>09:00</b></button></div>{bookingDone ? <div className="booking-success"><Check size={16} /> Solicitação enviada!</div> : <PurpleButton onClick={onBook}>AGENDAR <ArrowRight size={16} /></PurpleButton>}</div></PrototypePage>;
+function SchedulePage({ professional, date, time, setDate, setTime, onBack, onContinue }: { professional: Professional; date: string; time: string; setDate: (value: string) => void; setTime: (value: string) => void; onBack: () => void; onContinue: () => void }) {
+  const times = ["09:00", "10:30", "13:00", "14:30", "15:00", "16:00"];
+  return <PrototypePage className="schedule-page"><PageBack onClick={onBack} /><h1 className="prototype-title left-title">Escolha um horário</h1><p className="prototype-subtitle left-subtitle">Encontre o melhor momento para cuidar de você.</p><div className="schedule-professional"><span className={`mini-avatar ${professional.color}`}>{professional.initials}</span><div><strong>{professional.name}</strong><small>{professional.services[0].name}</small></div></div><div className="date-label">Data</div><label className="date-input"><CalendarDays size={14} /><input type="text" value={date} onChange={event => setDate(event.target.value)} aria-label="Data do atendimento" /></label><div className="date-label">Horários disponíveis</div><div className="schedule-grid">{times.map(item => <button type="button" className={time === item ? "schedule-slot selected" : "schedule-slot"} key={item} onClick={() => setTime(item)}><Clock3 size={11} /> {item}</button>)}</div><PurpleButton onClick={onContinue}>CONTINUAR <ArrowRight size={15} /></PurpleButton></PrototypePage>;
+}
+
+function BookingPage({ professional, date, time, onBack, onConfirm }: { professional: Professional; date: string; time: string; onBack: () => void; onConfirm: () => void }) {
+  return <PrototypePage className="booking-page"><PageBack onClick={onBack} /><h1 className="prototype-title left-title">Agendamento</h1><p className="prototype-subtitle left-subtitle">Confira os dados antes de confirmar.</p><div className="booking-summary"><div className="summary-line"><span>Serviço</span><strong>{professional.services[0].name}</strong></div><div className="summary-line"><span>Profissional</span><strong>{professional.name}</strong></div><div className="summary-line"><span>Data e horário</span><strong>{date} · {time}</strong></div><div className="summary-line"><span>Valor</span><strong className="summary-price">{professional.services[0].price}</strong></div></div><div className="payment-note"><Check size={14} /> O pagamento será combinado diretamente com o profissional.</div><PurpleButton onClick={onConfirm}>CONFIRMAR AGENDAMENTO</PurpleButton></PrototypePage>;
+}
+
+function ConfirmationPage({ professional, date, time, onViewAppointments }: { professional: Professional; date: string; time: string; onViewAppointments: () => void }) {
+  return <PrototypePage className="confirmation-page"><div className="confirmation-check"><Check size={31} /></div><h1 className="prototype-title">Agendamento<br />confirmado!</h1><p className="prototype-subtitle">Seu horário foi reservado com sucesso.</p><div className="confirmed-card"><strong>{professional.services[0].name}</strong><span>{professional.name}</span><span>{date} · {time}</span><b>{professional.services[0].price}</b></div><PurpleButton onClick={onViewAppointments}>VER AGENDAMENTOS</PurpleButton></PrototypePage>;
+}
+
+function AppointmentsPage({ onBack, onReview }: { onBack: () => void; onReview: () => void }) {
+  return <PrototypePage className="appointments-prototype"><PageBack onClick={onBack} /><h1 className="prototype-title left-title">Meus agendamentos</h1><div className="appointment-heading">Próximos</div><div className="appointment-list"><div className="appointment-item"><div><strong>Escova</strong><span>Ana Bella</span><small>20/08/2026 · 15:00</small></div><em>Confirmado</em></div><div className="appointment-item"><div><strong>Manicure</strong><span>Mônica</span><small>25/08/2026 · 10:30</small></div><em>Confirmado</em></div></div><div className="appointment-heading history-heading">Histórico</div><div className="appointment-item history-item"><div><strong>Corte feminino</strong><span>Ana Bella</span><small>08/08/2026 · 14:00</small></div><button type="button" onClick={onReview}>Avaliar atendimento</button></div><PrototypeNav active="calendar" /></PrototypePage>;
+}
+
+function ReviewPage({ professional, onBack, onSubmit }: { professional: Professional; onBack: () => void; onSubmit: () => void }) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  return <PrototypePage className="review-page"><PageBack onClick={onBack} /><h1 className="prototype-title left-title">Avaliar atendimento</h1><p className="prototype-subtitle left-subtitle">Como foi sua experiência?</p><div className="review-service"><strong>{professional.services[0].name}</strong><span>{professional.name}</span></div><div className="review-stars">{[1, 2, 3, 4, 5].map(item => <button type="button" key={item} className={item <= rating ? "selected" : ""} onClick={() => setRating(item)} aria-label={`${item} estrelas`}><Star size={22} fill="currentColor" /></button>)}</div><label className="review-label">Comentário<textarea value={comment} onChange={event => setComment(event.target.value)} placeholder="Conte como foi seu atendimento..." /></label><PurpleButton onClick={() => rating ? onSubmit() : toast.error("Escolha uma nota para continuar.")}>ENVIAR AVALIAÇÃO</PurpleButton></PrototypePage>;
+}
+
+function ProfilePage({ professional, onBack, onBook }: { professional: Professional; onBack: () => void; onBook: () => void }) {
+  return <PrototypePage className="profile-page"><PageBack onClick={onBack} /><div className="profile-hero"><span className={`profile-avatar ${professional.color}`}>{professional.initials}</span><div><h1>{professional.name}</h1><p>{professional.specialty}</p><span className="profile-rating"><Star size={12} fill="currentColor" /> {professional.rating} · 24 avaliações</span></div><Heart className="profile-heart" size={20} /></div><div className="profile-section"><h2>Sobre o profissional</h2><p>Especialista em cuidados de beleza, com atendimento acolhedor e experiência para cuidar de você.</p></div><div className="profile-section"><h2>Serviços</h2>{professional.services.map(service => <div className="service-line" key={service.name}><span>{service.name}</span><strong>{service.price}</strong></div>)}</div><div className="profile-section"><h2>Informações de acessibilidade</h2><div className="accessibility-lines">{professional.accessibility.map(item => <span key={item}><Check size={13} /> {item}</span>)}</div></div><div className="profile-booking"><div><CalendarDays size={16} /><span>Escolha um horário disponível</span></div><p className="booking-hint">Agende em poucos passos e receba a confirmação.</p><PurpleButton onClick={onBook}>AGENDAR <ArrowRight size={16} /></PurpleButton></div></PrototypePage>;
 }
 
 function ProfessionalPage({ onBack }: { onBack: () => void }) {
