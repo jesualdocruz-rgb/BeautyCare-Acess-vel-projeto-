@@ -17,6 +17,14 @@
 ## Avaliação
 - [ ] Após um atendimento, o cliente deve conseguir registrar nota e comentário.
 
+## Área do profissional
+- [x] O profissional deve acessar um painel com resumo de atendimentos, faturamento estimado, avaliação média e retorno de clientes.
+- [x] O profissional deve consultar os próximos atendimentos e confirmar solicitações pendentes.
+- [x] O profissional deve visualizar e adicionar serviços com duração, valor e quantidade de agendamentos.
+- [x] O profissional deve controlar se está recebendo novos agendamentos.
+- [x] O profissional deve editar os recursos de acessibilidade exibidos em seu perfil.
+- [ ] Persistir agenda, serviços, disponibilidade e dados de perfil no banco de dados.
+
 ## Próximas evoluções
 - [ ] Conectar cadastro/autenticação e persistência Drizzle/tRPC.
 - [ ] Adicionar notificações de confirmação, alteração, cancelamento e lembrete.

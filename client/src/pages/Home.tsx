@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import {
   Accessibility,
   ArrowRight,
+  BarChart3,
+  BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronDown,
@@ -11,14 +13,17 @@ import {
   CircleHelp,
   Clock3,
   DoorOpen,
+  Edit3,
   Heart,
   Home as HomeIcon,
   Info,
   Leaf,
   MapPin,
   Menu,
+  MoreHorizontal,
   Minus,
   Plus,
+  Phone,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -60,6 +65,26 @@ type Appointment = {
   status: "Confirmado" | "Concluído";
   color: string;
   canReview?: boolean;
+};
+
+type ProfessionalAppointment = {
+  id: number;
+  client: string;
+  service: string;
+  date: string;
+  time: string;
+  mode: string;
+  status: "Confirmado" | "Aguardando confirmação";
+  initials: string;
+  color: string;
+};
+
+type ProfessionalService = {
+  id: number;
+  name: string;
+  duration: string;
+  price: string;
+  bookings: number;
 };
 
 const professionals: Professional[] = [
@@ -189,6 +214,18 @@ const initialAppointments: Appointment[] = [
   },
 ];
 
+const initialProfessionalAppointments: ProfessionalAppointment[] = [
+  { id: 1, client: "Maria da Silva", service: "Corte feminino", date: "Hoje, 14:30", time: "14:30", mode: "Em domicílio", status: "Confirmado", initials: "MS", color: "coral" },
+  { id: 2, client: "Carlos Eduardo", service: "Corte + escova", date: "Hoje, 16:00", time: "16:00", mode: "No espaço", status: "Confirmado", initials: "CE", color: "blue" },
+  { id: 3, client: "Ana Paula", service: "Escova", date: "Amanhã, 09:30", time: "09:30", mode: "Em domicílio", status: "Aguardando confirmação", initials: "AP", color: "lilac" },
+];
+
+const initialProfessionalServices: ProfessionalService[] = [
+  { id: 1, name: "Corte feminino", duration: "45 min", price: "R$ 65", bookings: 18 },
+  { id: 2, name: "Escova", duration: "40 min", price: "R$ 55", bookings: 12 },
+  { id: 3, name: "Corte + escova", duration: "1h 15 min", price: "R$ 95", bookings: 9 },
+];
+
 const serviceFilters = ["Todos", "Cabelo", "Unhas", "Barba", "Estética"];
 const accessibilityFilters = [
   { key: "rampa", label: "Rampa de acesso" },
@@ -272,7 +309,7 @@ function ProfessionalCard({
 }
 
 export default function Home() {
-  const [activeView, setActiveView] = useState<"explore" | "appointments">("explore");
+  const [activeView, setActiveView] = useState<"explore" | "appointments" | "professional">("explore");
   const [query, setQuery] = useState("");
   const [selectedService, setSelectedService] = useState("Todos");
   const [selectedMode, setSelectedMode] = useState("Qualquer modalidade");
@@ -362,7 +399,7 @@ export default function Home() {
           <nav className={`main-nav ${mobileMenu ? "is-open" : ""}`} aria-label="Navegação principal">
             <button className={activeView === "explore" ? "nav-link active" : "nav-link"} type="button" onClick={() => { setActiveView("explore"); setMobileMenu(false); }}>Encontrar cuidado</button>
             <button className={activeView === "appointments" ? "nav-link active" : "nav-link"} type="button" onClick={() => { setActiveView("appointments"); setMobileMenu(false); }}>Meus agendamentos <span className="nav-count">{appointments.filter(item => item.status === "Confirmado").length}</span></button>
-            <button className="nav-link" type="button" onClick={() => toast.info("Área de profissionais em breve.")}>Sou profissional</button>
+            <button className={activeView === "professional" ? "nav-link active" : "nav-link"} type="button" onClick={() => { setActiveView("professional"); setMobileMenu(false); }}>Sou profissional</button>
           </nav>
           <div className="header-actions">
             <button className="accessibility-trigger" type="button" onClick={() => setShowAccessibility(current => !current)} aria-expanded={showAccessibility} aria-controls="accessibility-panel"><Accessibility size={18} /> <span>Acessibilidade</span></button>
@@ -411,8 +448,10 @@ export default function Home() {
 
             <section className="trust-section"><div className="trust-icon"><ShieldCheck size={25} /></div><div><h2>Escolha com mais tranquilidade</h2><p>Cada profissional pode informar seus recursos de acessibilidade, modalidade de atendimento, avaliações e horários antes de você decidir.</p></div><button className="text-button" type="button" onClick={() => toast.info("Em breve: guia completo para escolher seu atendimento.")}>Como funciona <ArrowRight size={16} /></button></section>
           </>
-        ) : (
+        ) : activeView === "appointments" ? (
           <AppointmentsView appointments={appointments} onExplore={() => setActiveView("explore")} onReview={(id) => { setReviewing(id); setReviewStars(0); }} reviewing={reviewing} reviewStars={reviewStars} setReviewStars={setReviewStars} reviewText={reviewText} setReviewText={setReviewText} submitReview={submitReview} />
+        ) : (
+          <ProfessionalDashboard />
         )}
       </main>
 
@@ -429,6 +468,88 @@ function AccessibilityPanel({ largeText, setLargeText, highContrast, setHighCont
 
 function ProfessionalDialog({ professional, bookingService, setBookingService, bookingDate, setBookingDate, bookingTime, setBookingTime, bookingMode, setBookingMode, onClose, onConfirm }: { professional: Professional; bookingService: string; setBookingService: (value: string) => void; bookingDate: string; setBookingDate: (value: string) => void; bookingTime: string; setBookingTime: (value: string) => void; bookingMode: string; setBookingMode: (value: string) => void; onClose: () => void; onConfirm: () => void }) {
   return <div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><section className="professional-dialog" role="dialog" aria-modal="true" aria-labelledby="professional-dialog-title"><div className="dialog-top"><button className="back-button" type="button" onClick={onClose}><ChevronLeft size={18} /> Voltar</button><button className="icon-button" type="button" onClick={onClose} aria-label="Fechar perfil"><X size={20} /></button></div><div className="dialog-profile"><div className={`avatar avatar-${professional.color} avatar-large`} aria-hidden="true">{professional.initials}</div><div><span className="section-kicker">Perfil verificado</span><h2 id="professional-dialog-title">{professional.name}</h2><p>{professional.specialty} · <Rating value={professional.rating} reviews={professional.reviews} /></p><div className="meta-line"><MapPin size={16} /> {professional.place} · {professional.distance}</div></div></div><div className="dialog-body"><div className="profile-info"><div className="info-block"><h3>Sobre o atendimento</h3><p>{professional.description}</p></div><div className="info-block"><h3>Recursos de acessibilidade</h3><div className="feature-list">{professional.features.map(feature => <span key={feature}><FeatureIcon feature={feature} /> {feature}</span>)}</div></div><div className="info-block"><h3>O que as pessoas dizem</h3><blockquote>“Me senti muito respeitada e consegui agendar sem dificuldade. Recomendo!”<cite>— Ana, cliente BeautyCare</cite></blockquote></div></div><div className="booking-card"><div className="booking-card-header"><CalendarDays size={19} /><div><h3>Agende seu horário</h3><p>Leva menos de 1 minuto</p></div></div><label>Escolha o serviço<select value={bookingService} onChange={event => setBookingService(event.target.value)}>{professional.serviceOptions.map(option => <option key={option.name} value={option.name}>{option.name} · {option.price}</option>)}</select></label><label>Escolha a data<input type="date" value={bookingDate.includes("/") ? "2026-12-10" : bookingDate} onChange={event => setBookingDate(event.target.value)} min="2026-11-29" /></label><div><span className="form-label">Horário disponível</span><div className="time-grid">{professional.times.map(time => <button className={bookingTime === time ? "time-slot selected" : "time-slot"} type="button" key={time} onClick={() => setBookingTime(time)}><Clock3 size={14} /> {time}</button>)}</div></div><div><span className="form-label">Como você prefere?</span><div className="mode-grid">{professional.modes.map(mode => <button className={bookingMode === mode ? "mode-option selected" : "mode-option"} type="button" key={mode} onClick={() => setBookingMode(mode)}>{mode === "Em domicílio" ? <HomeIcon size={16} /> : <DoorOpen size={16} />} {mode}</button>)}</div></div><button className="primary-button full-button" type="button" onClick={onConfirm}>Confirmar agendamento <ArrowRight size={18} /></button><p className="booking-note"><ShieldCheck size={15} /> Você poderá cancelar ou alterar depois.</p></div></div></section></div>;
+}
+
+function ProfessionalDashboard() {
+  const [professionalAppointments, setProfessionalAppointments] = useState(initialProfessionalAppointments);
+  const [professionalServices, setProfessionalServices] = useState(initialProfessionalServices);
+  const [activeTab, setActiveTab] = useState<"agenda" | "services">("agenda");
+  const [available, setAvailable] = useState(true);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [showServiceForm, setShowServiceForm] = useState(false);
+  const [newServiceName, setNewServiceName] = useState("");
+  const [newServicePrice, setNewServicePrice] = useState("");
+
+  const confirmAppointment = (id: number) => {
+    setProfessionalAppointments(current => current.map(item => item.id === id ? { ...item, status: "Confirmado" } : item));
+    toast.success("Agendamento confirmado", { description: "A cliente receberá uma notificação." });
+  };
+
+  const addService = () => {
+    if (!newServiceName.trim() || !newServicePrice.trim()) {
+      toast.error("Preencha o nome e o valor do serviço.");
+      return;
+    }
+    setProfessionalServices(current => [...current, { id: Date.now(), name: newServiceName.trim(), duration: "45 min", price: `R$ ${newServicePrice}`, bookings: 0 }]);
+    setNewServiceName("");
+    setNewServicePrice("");
+    setShowServiceForm(false);
+    toast.success("Serviço adicionado ao seu perfil.");
+  };
+
+  return (
+    <section className="professional-page">
+      <div className="professional-welcome">
+        <div>
+          <span className="section-kicker"><BriefcaseBusiness size={15} /> Área do profissional</span>
+          <h1>Bom dia, Renata.</h1>
+          <p>Veja sua agenda, acompanhe seus atendimentos e mantenha seu perfil sempre atualizado.</p>
+        </div>
+        <div className="professional-status">
+          <span className={available ? "status-dot online" : "status-dot offline"} />
+          <div><strong>{available ? "Recebendo novos agendamentos" : "Agenda pausada"}</strong><small>{available ? "Seu perfil está visível para clientes." : "Clientes não verão novos horários."}</small></div>
+          <button className="availability-toggle" type="button" onClick={() => setAvailable(current => !current)}>{available ? "Pausar" : "Ativar"}</button>
+        </div>
+      </div>
+
+      <div className="professional-stats">
+        <div className="professional-stat"><span className="stat-icon coral"><CalendarDays size={19} /></span><div><strong>8</strong><small>Atendimentos este mês</small></div><span className="stat-trend">+12%</span></div>
+        <div className="professional-stat"><span className="stat-icon green"><BarChart3 size={19} /></span><div><strong>R$ 1.280</strong><small>Faturamento estimado</small></div><span className="stat-trend">+8%</span></div>
+        <div className="professional-stat"><span className="stat-icon lilac"><Star size={19} /></span><div><strong>4,9</strong><small>Avaliação média</small></div><span className="stat-trend neutral">128 notas</span></div>
+        <div className="professional-stat"><span className="stat-icon blue"><UsersRound size={19} /></span><div><strong>76%</strong><small>Clientes retornam</small></div><span className="stat-trend">+5%</span></div>
+      </div>
+
+      <div className="professional-content-grid">
+        <div className="professional-main-column">
+          <div className="professional-tabs" role="tablist" aria-label="Conteúdo profissional">
+            <button className={activeTab === "agenda" ? "professional-tab active" : "professional-tab"} type="button" role="tab" aria-selected={activeTab === "agenda"} onClick={() => setActiveTab("agenda")}><CalendarDays size={17} /> Minha agenda <span>3</span></button>
+            <button className={activeTab === "services" ? "professional-tab active" : "professional-tab"} type="button" role="tab" aria-selected={activeTab === "services"} onClick={() => setActiveTab("services")}><BriefcaseBusiness size={17} /> Meus serviços <span>{professionalServices.length}</span></button>
+          </div>
+          {activeTab === "agenda" ? (
+            <div className="professional-panel">
+              <div className="panel-heading"><div><h2>Próximos atendimentos</h2><p>Quinta-feira, 10 de dezembro de 2026</p></div><button className="outline-button" type="button" onClick={() => toast.info("A visão de calendário completo será adicionada em breve.")}>Ver calendário <ArrowRight size={16} /></button></div>
+              <div className="professional-appointments">{professionalAppointments.map(appointment => <ProfessionalAppointmentRow key={appointment.id} appointment={appointment} onConfirm={() => confirmAppointment(appointment.id)} />)}</div>
+            </div>
+          ) : (
+            <div className="professional-panel">
+              <div className="panel-heading"><div><h2>Serviços oferecidos</h2><p>Esses dados aparecem no seu perfil público.</p></div><button className="primary-button compact-button" type="button" onClick={() => setShowServiceForm(current => !current)}><Plus size={16} /> Adicionar serviço</button></div>
+              {showServiceForm && <div className="service-form"><label>Nome do serviço<input value={newServiceName} onChange={event => setNewServiceName(event.target.value)} placeholder="Ex.: Hidratação" /></label><label>Preço<input value={newServicePrice} onChange={event => setNewServicePrice(event.target.value)} placeholder="80" inputMode="decimal" /></label><button className="primary-button compact-button" type="button" onClick={addService}>Salvar serviço</button></div>}
+              <div className="service-list">{professionalServices.map(service => <div className="service-row" key={service.id}><div className="service-symbol"><Sparkles size={17} /></div><div className="service-name"><strong>{service.name}</strong><span>{service.duration} · {service.bookings} agendamentos este mês</span></div><strong className="service-price">{service.price}</strong><button className="icon-button" type="button" aria-label={`Editar ${service.name}`} onClick={() => toast.info("Edição completa disponível quando o banco estiver conectado.")}><Edit3 size={17} /></button></div>)}</div>
+            </div>
+          )}
+          <div className="professional-panel accessibility-profile-panel"><div className="panel-heading"><div><h2>Seu perfil de acessibilidade</h2><p>Informações que ajudam clientes a escolher com segurança.</p></div><button className="outline-button" type="button" onClick={() => setEditingProfile(current => !current)}><Edit3 size={16} /> Editar perfil</button></div>{editingProfile ? <div className="profile-edit-form"><label><input type="checkbox" defaultChecked /> Atendimento em domicílio</label><label><input type="checkbox" defaultChecked /> Profissional capacitada para atender pessoas com deficiência</label><label><input type="checkbox" /> Rampa de acesso no espaço</label><label><input type="checkbox" /> Banheiro adaptado</label><button className="primary-button compact-button" type="button" onClick={() => { setEditingProfile(false); toast.success("Perfil atualizado com sucesso."); }}>Salvar informações</button></div> : <div className="profile-feature-grid"><span><Check size={16} /> Atendimento em domicílio</span><span><Check size={16} /> Profissional capacitada</span><span><Check size={16} /> Espaço sem escadas</span><span className="missing"><Plus size={16} /> Adicionar outro recurso</span></div>}</div>
+        </div>
+        <aside className="professional-side-column">
+          <div className="professional-profile-card"><div className="profile-card-top"><div className="avatar avatar-coral avatar-large">RA</div><button className="icon-button" type="button" aria-label="Mais opções do perfil" onClick={() => toast.info("Mais opções do perfil em breve.")}><MoreHorizontal size={20} /></button></div><span className="section-kicker">Seu perfil público</span><h2>Renata Alves</h2><p>Cabelos e escova · Pedro II, PI</p><div className="profile-rating"><Rating value={4.9} reviews={128} /></div><div className="profile-completion"><div><span>Perfil completo</span><strong>82%</strong></div><div className="progress-track"><span /></div><small>Adicione fotos do seu espaço para chegar a 100%.</small></div><button className="secondary-button full-button" type="button" onClick={() => toast.info("O perfil público será aberto quando houver autenticação.")}>Visualizar meu perfil</button></div>
+          <div className="professional-help-card"><div className="help-bubble"><CircleHelp size={21} /></div><div><h3>Precisa de ajuda?</h3><p>Fale com nosso suporte para profissionais.</p></div><button type="button" aria-label="Entrar em contato com suporte" onClick={() => toast.info("Suporte para profissionais em breve.")}><Phone size={17} /></button></div>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function ProfessionalAppointmentRow({ appointment, onConfirm }: { appointment: ProfessionalAppointment; onConfirm: () => void }) {
+  return <article className="professional-appointment-row"><div className={`avatar avatar-small avatar-${appointment.color}`} aria-hidden="true">{appointment.initials}</div><div className="professional-appointment-info"><div><strong>{appointment.client}</strong><span>{appointment.service}</span></div><div className="professional-appointment-details"><span><CalendarDays size={14} /> {appointment.date}</span><span><Clock3 size={14} /> {appointment.time}</span><span>{appointment.mode}</span></div></div><div className="professional-appointment-actions">{appointment.status === "Aguardando confirmação" ? <button className="confirm-button" type="button" onClick={onConfirm}><Check size={15} /> Confirmar</button> : <span className="status-badge confirmed">Confirmado</span>}<button className="icon-button" type="button" aria-label={`Mais opções para ${appointment.client}`} onClick={() => toast.info("Alteração e cancelamento estarão disponíveis com a conta conectada.")}><MoreHorizontal size={18} /></button></div></article>;
 }
 
 function AppointmentsView({ appointments, onExplore, onReview, reviewing, reviewStars, setReviewStars, reviewText, setReviewText, submitReview }: { appointments: Appointment[]; onExplore: () => void; onReview: (id: number) => void; reviewing: number | null; reviewStars: number; setReviewStars: (value: number) => void; reviewText: string; setReviewText: (value: string) => void; submitReview: (id: number) => void }) {
