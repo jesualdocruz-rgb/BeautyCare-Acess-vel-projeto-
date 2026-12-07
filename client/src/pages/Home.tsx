@@ -20,7 +20,7 @@ import {
   UsersRound,
 } from "lucide-react";
 
-type Screen = "login" | "welcome" | "signup" | "search" | "filters" | "profile" | "schedule" | "booking" | "confirmed" | "appointments" | "review" | "pro";
+type Screen = "splash" | "onboarding1" | "onboarding2" | "login" | "welcome" | "signup" | "home" | "search" | "filters" | "profile" | "schedule" | "booking" | "confirmed" | "appointments" | "review" | "discounts" | "pro";
 
 type Professional = {
   id: number;
@@ -34,10 +34,11 @@ type Professional = {
   color: string;
   services: { name: string; price: string }[];
   accessibility: string[];
+  image?: string;
 };
 
 const professionals: Professional[] = [
-  { id: 1, name: "Ana Bella", initials: "AB", specialty: "Cabelo e maquiagem", location: "Pedro II - PI", category: "Cabelo", price: "R$ 40,00", rating: 4.9, color: "pink", services: [{ name: "Escova", price: "R$ 40,00" }, { name: "Corte feminino", price: "R$ 50,00" }, { name: "Hidratação", price: "R$ 65,00" }], accessibility: ["Atendimento em domicílio", "Profissional capacitada"] },
+  { id: 1, name: "Ana Bella", initials: "AB", specialty: "Cabelo e maquiagem", location: "Pedro II - PI", category: "Cabelo", price: "R$ 40,00", rating: 4.9, color: "pink", image: "/manus-storage/public/async-images/qXOYviymKXySx5OxmSecQr/image-2.webp", services: [{ name: "Escova", price: "R$ 40,00" }, { name: "Corte feminino", price: "R$ 50,00" }, { name: "Hidratação", price: "R$ 65,00" }], accessibility: ["Atendimento em domicílio", "Profissional capacitada"] },
   { id: 2, name: "Mônica", initials: "MO", specialty: "Unhas e cuidados", location: "Centro - PI", category: "Unhas", price: "R$ 35,00", rating: 4.8, color: "lilac", services: [{ name: "Manicure", price: "R$ 35,00" }, { name: "Pedicure", price: "R$ 45,00" }], accessibility: ["Atendimento em domicílio"] },
   { id: 3, name: "Juliana Souza", initials: "JS", specialty: "Maquiagem social", location: "São José - PI", category: "Maquiagem", price: "R$ 80,00", rating: 5.0, color: "blue", services: [{ name: "Maquiagem social", price: "R$ 80,00" }, { name: "Produção completa", price: "R$ 120,00" }], accessibility: ["Espaço acessível", "Atendimento em domicílio"] },
 ];
@@ -59,7 +60,7 @@ function Field({ label, placeholder, icon, type = "text" }: { label: string; pla
 }
 
 export default function Home() {
-  const [screen, setScreen] = useState<Screen>("login");
+  const [screen, setScreen] = useState<Screen>("splash");
   const [selectedProfessional, setSelectedProfessional] = useState(professionals[0]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas as categorias");
@@ -81,10 +82,14 @@ export default function Home() {
   };
 
   return <div className="prototype-shell"><div className="prototype-phone">
+    {screen === "splash" && <SplashPage onNext={() => setScreen("onboarding1")} />}
+    {screen === "onboarding1" && <OnboardingPage step={1} title="Serviços de Beleza Perto de Você" text="Encontre profissionais acessíveis e qualificados para cuidar de você." image="/manus-storage/public/async-images/qXOYviymKXySx5OxmSecQr/image-1.webp" onBack={() => setScreen("splash")} onNext={() => setScreen("onboarding2")} />}
+    {screen === "onboarding2" && <OnboardingPage step={2} title="Profissionais Acessíveis e Qualificados" text="Escolha com segurança, agende com facilidade e aproveite seu momento." image="/manus-storage/public/async-images/qXOYviymKXySx5OxmSecQr/image-1.webp" onBack={() => setScreen("onboarding1")} onNext={() => setScreen("welcome")} />}
     {screen === "login" && <LoginPage onLogin={() => setScreen("welcome")} onSignup={() => setScreen("signup")} />}
-    {screen === "welcome" && <WelcomePage onBack={() => setScreen("login")} onSignup={() => setScreen("signup")} onLogin={() => setScreen("search")} />}
-    {screen === "signup" && <SignupPage onBack={() => setScreen("welcome")} onComplete={() => setScreen("search")} />}
-    {screen === "search" && <SearchPage query={query} setQuery={setQuery} professionals={filteredProfessionals} onFilter={() => setScreen("filters")} onOpen={openProfile} onPro={() => setScreen("pro")} />}
+    {screen === "welcome" && <WelcomePage onBack={() => setScreen("onboarding2")} onSignup={() => setScreen("signup")} onLogin={() => setScreen("home")} />}
+    {screen === "signup" && <SignupPage onBack={() => setScreen("welcome")} onComplete={() => setScreen("home")} />}
+    {screen === "home" && <HomePage onSearch={() => setScreen("search")} onDiscounts={() => setScreen("discounts")} onOpen={openProfile} />}
+    {screen === "search" && <SearchPage query={query} setQuery={setQuery} professionals={filteredProfessionals} onFilter={() => setScreen("filters")} onOpen={openProfile} onPro={() => setScreen("pro")} onHome={() => setScreen("home")} onDiscounts={() => setScreen("discounts")} />}
     {screen === "filters" && <FiltersPage category={category} setCategory={setCategory} onBack={() => setScreen("search")} onApply={() => setScreen("search")} />}
     {screen === "profile" && <ProfilePage professional={selectedProfessional} onBack={() => setScreen("search")} onBook={() => setScreen("schedule")} />}
     {screen === "schedule" && <SchedulePage professional={selectedProfessional} date={selectedDate} time={selectedTime} setDate={setSelectedDate} setTime={setSelectedTime} onBack={() => setScreen("profile")} onContinue={() => setScreen("booking")} />}
@@ -92,8 +97,25 @@ export default function Home() {
     {screen === "confirmed" && <ConfirmationPage professional={selectedProfessional} date={selectedDate} time={selectedTime} onViewAppointments={() => setScreen("appointments")} />}
     {screen === "appointments" && <AppointmentsPage onBack={() => setScreen("search")} onReview={() => setScreen("review")} />}
     {screen === "review" && <ReviewPage professional={selectedProfessional} onBack={() => setScreen("appointments")} onSubmit={() => { toast.success("Avaliação enviada"); setScreen("appointments"); }} />}
+    {screen === "discounts" && <DiscountsPage onBack={() => setScreen("home")} onOpen={openProfile} />}
     {screen === "pro" && <ProfessionalPage onBack={() => setScreen("search")} />}
   </div></div>;
+}
+
+function SplashPage({ onNext }: { onNext: () => void }) {
+  return <PrototypePage className="splash-page"><div className="splash-heart">♡</div><BrandLogo /><p className="splash-accessible">Acessível</p><p className="splash-copy">Beleza, cuidado e autonomia<br />para todos.</p><button className="splash-next" type="button" onClick={onNext}>COMEÇAR <ArrowRight size={14} /></button></PrototypePage>;
+}
+
+function OnboardingPage({ step, title, text, image, onBack, onNext }: { step: number; title: string; text: string; image: string; onBack: () => void; onNext: () => void }) {
+  return <PrototypePage className="onboarding-page"><PageBack onClick={onBack} /><div className="onboarding-image"><img src={image} alt="Profissional de beleza oferecendo atendimento inclusivo" /></div><h1 className="prototype-title">{title}</h1><p className="prototype-subtitle">{text}</p><PurpleButton onClick={onNext}>PRÓXIMO <ArrowRight size={14} /></PurpleButton><div className="onboarding-dots"><i className={step === 1 ? "active" : ""} /><i className={step === 2 ? "active" : ""} /><i /></div></PrototypePage>;
+}
+
+function HomePage({ onSearch, onDiscounts, onOpen }: { onSearch: () => void; onDiscounts: () => void; onOpen: (professional: Professional) => void }) {
+  return <PrototypePage className="home-page"><div className="app-topbar"><button className="prototype-icon-button" type="button" onClick={() => toast.info("Menu em breve.")}><Menu size={18} /></button><strong><span className="topbar-heart">♡</span> Home</strong><button className="prototype-icon-button" type="button" onClick={() => toast.info("Notificações em breve.")}><Heart size={17} /></button></div><div className="home-welcome"><div><p>Olá, Maria</p><span>Vamos cuidar de você hoje?</span></div><span className="home-user"><UserRound size={18} /></span></div><div className="home-hero"><div><strong>Seu momento<br />de beleza</strong><small>Encontre cuidado perto de você.</small></div><img src="/manus-storage/public/async-images/qXOYviymKXySx5OxmSecQr/image-1.webp" alt="Mulheres em um atendimento de beleza inclusivo" /></div><button className="home-search" type="button" onClick={onSearch}><Search size={16} /> Buscar serviços...</button><div className="home-categories"><button type="button" onClick={onSearch}><span>✂</span><small>Corte</small></button><button type="button" onClick={onSearch}><span>♧</span><small>Manicure</small></button><button type="button" onClick={onSearch}><span>✦</span><small>Massagem</small></button></div><div className="home-section-heading"><strong>Profissionais perto de você</strong><button type="button" onClick={onSearch}>Ver todos <ArrowRight size={12} /></button></div><button className="home-pro-card" type="button" onClick={() => onOpen(professionals[0])}><img src={professionals[0].image} alt="Ana Bella" /><span><strong>Ana Bella</strong><small>Cabelo e maquiagem</small><em><Star size={10} fill="currentColor" /> 4.9 · 1,6 km</em></span><ArrowRight size={15} /></button><button className="discount-banner" type="button" onClick={onDiscounts}><span>OFERTA ESPECIAL</span><strong>Cuide de você<br />com até 30% OFF</strong><small>Ver descontos <ArrowRight size={12} /></small><img src="/manus-storage/public/async-images/qXOYviymKXySx5OxmSecQr/image-3.webp" alt="Oferta de beleza" /></button><HomeNav active="home" onHome={() => {}} onSearch={onSearch} onDiscounts={onDiscounts} /></PrototypePage>;
+}
+
+function DiscountsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (professional: Professional) => void }) {
+  return <PrototypePage className="discounts-page"><div className="app-topbar"><PageBack onClick={onBack} /><strong>Descontos</strong><span className="topbar-heart">♡</span></div><h1 className="prototype-title left-title">Ofertas para você</h1><p className="prototype-subtitle left-subtitle">Cuide de você gastando menos.</p><div className="discount-feature"><img src="/manus-storage/public/async-images/qXOYviymKXySx5OxmSecQr/image-3.webp" alt="Mulher recebendo cuidado de beleza" /><div><span>OFERTA DA SEMANA</span><strong>Até 30% OFF</strong><small>Em serviços selecionados de profissionais parceiros.</small><button type="button" onClick={() => onOpen(professionals[0])}>Aproveitar <ArrowRight size={13} /></button></div></div><div className="discount-section-title">Descontos próximos de você</div><div className="discount-cards"><button type="button" onClick={() => onOpen(professionals[0])}><span className="discount-tag">30% OFF</span><strong>Escova + hidratação</strong><small>Ana Bella · até domingo</small><b>R$ 73,50</b></button><button type="button" onClick={() => onOpen(professionals[1])}><span className="discount-tag">20% OFF</span><strong>Mãos e pés</strong><small>Mônica · esta semana</small><b>R$ 64,00</b></button></div></PrototypePage>;
 }
 
 function LoginPage({ onLogin, onSignup }: { onLogin: () => void; onSignup: () => void }) {
@@ -108,8 +130,8 @@ function SignupPage({ onBack, onComplete }: { onBack: () => void; onComplete: ()
   return <PrototypePage><PageBack onClick={onBack} /><BrandLogo compact /><h1 className="prototype-title">Crie sua conta</h1><p className="prototype-subtitle">Preencha os dados abaixo para começar.</p><form className="prototype-form signup-form" onSubmit={event => { event.preventDefault(); onComplete(); }}><Field label="Nome completo" placeholder="Digite seu nome" icon={<UserRound size={13} />} /><Field label="E-mail" placeholder="Digite seu e-mail" icon={<Mail size={13} />} type="email" /><Field label="Telefone" placeholder="(00) 00000-0000" icon={<Phone size={13} />} /><Field label="Senha" placeholder="Crie uma senha" icon={<LockKeyhole size={13} />} type="password" /><Field label="Confirme sua senha" placeholder="Digite novamente" icon={<LockKeyhole size={13} />} type="password" /><PurpleButton type="submit">CRIAR CONTA</PurpleButton></form><p className="terms-copy">Ao criar sua conta, você concorda com nossos termos de uso.</p></PrototypePage>;
 }
 
-function SearchPage({ query, setQuery, professionals: results, onFilter, onOpen, onPro }: { query: string; setQuery: (value: string) => void; professionals: Professional[]; onFilter: () => void; onOpen: (professional: Professional) => void; onPro: () => void }) {
-  return <PrototypePage className="search-page"><div className="search-top"><BrandLogo compact /><button className="prototype-icon-button" type="button" onClick={() => toast.info("Menu do usuário em breve.")}><Menu size={18} /></button></div><h1 className="prototype-title left-title">Encontre seu profissional</h1><p className="prototype-subtitle left-subtitle">Escolha quem combina com você.</p><div className="prototype-search"><Search size={15} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar serviço" /></div><div className="mini-label">Categoria</div><button className="select-prototype" type="button" onClick={onFilter}>{"Todas as categorias"}<ChevronDown size={15} /></button><div className="mini-label location-label">Localização</div><button className="select-prototype" type="button"><MapPin size={14} /> Pedro II - PI <ChevronDown size={15} /></button><div className="list-heading"><strong>Profissionais disponíveis</strong><button type="button" onClick={onFilter}><SlidersHorizontal size={14} /> Filtrar</button></div><div className="professional-list">{results.map(professional => <button className="mini-professional" type="button" key={professional.id} onClick={() => onOpen(professional)}><span className={`mini-avatar ${professional.color}`}>{professional.initials}</span><span className="mini-professional-copy"><strong>{professional.name}</strong><small>{professional.specialty}</small><span><Star size={10} fill="currentColor" /> {professional.rating}</span></span><span className="category-badge">{professional.category}</span></button>)}{!results.length && <p className="empty-prototype">Nenhum profissional encontrado.</p>}</div><button className="pro-entry" type="button" onClick={onPro}><UsersRound size={14} /> Sou profissional? Acesse sua área</button><PrototypeNav active="search" /> </PrototypePage>;
+function SearchPage({ query, setQuery, professionals: results, onFilter, onOpen, onPro, onHome, onDiscounts }: { query: string; setQuery: (value: string) => void; professionals: Professional[]; onFilter: () => void; onOpen: (professional: Professional) => void; onPro: () => void; onHome: () => void; onDiscounts: () => void }) {
+  return <PrototypePage className="search-page"><div className="search-top"><BrandLogo compact /><button className="prototype-icon-button" type="button" onClick={() => toast.info("Menu do usuário em breve.")}><Menu size={18} /></button></div><h1 className="prototype-title left-title">Encontre seu profissional</h1><p className="prototype-subtitle left-subtitle">Escolha quem combina com você.</p><div className="prototype-search"><Search size={15} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar serviço" /></div><div className="mini-label">Categoria</div><button className="select-prototype" type="button" onClick={onFilter}>{"Todas as categorias"}<ChevronDown size={15} /></button><div className="mini-label location-label">Localização</div><button className="select-prototype" type="button"><MapPin size={14} /> Pedro II - PI <ChevronDown size={15} /></button><div className="list-heading"><strong>Profissionais disponíveis</strong><button type="button" onClick={onFilter}><SlidersHorizontal size={14} /> Filtrar</button></div><div className="professional-list">{results.map(professional => <button className="mini-professional" type="button" key={professional.id} onClick={() => onOpen(professional)}>{professional.image ? <img className="mini-photo" src={professional.image} alt="" /> : <span className={`mini-avatar ${professional.color}`}>{professional.initials}</span>}<span className="mini-professional-copy"><strong>{professional.name}</strong><small>{professional.specialty}</small><span><Star size={10} fill="currentColor" /> {professional.rating}</span></span><span className="category-badge">{professional.category}</span></button>)}{!results.length && <p className="empty-prototype">Nenhum profissional encontrado.</p>}</div><button className="pro-entry" type="button" onClick={onPro}><UsersRound size={14} /> Sou profissional? Acesse sua área</button><HomeNav active="search" onHome={onHome} onSearch={() => {}} onDiscounts={onDiscounts} /> </PrototypePage>;
 }
 
 function FiltersPage({ category, setCategory, onBack, onApply }: { category: string; setCategory: (value: string) => void; onBack: () => void; onApply: () => void }) {
@@ -157,4 +179,8 @@ function PageBack({ onClick }: { onClick: () => void }) {
 
 function PrototypeNav({ active }: { active: "search" | "heart" | "calendar" }) {
   return <nav className="prototype-nav" aria-label="Navegação inferior"><button className={active === "search" ? "active" : ""} type="button"><Search size={17} /><small>Buscar</small></button><button className={active === "heart" ? "active" : ""} type="button"><Heart size={17} /><small>Favoritos</small></button><button className={active === "calendar" ? "active" : ""} type="button"><CalendarDays size={17} /><small>Agenda</small></button><button type="button"><UserRound size={17} /><small>Perfil</small></button></nav>;
+}
+
+function HomeNav({ active, onHome, onSearch, onDiscounts }: { active: "home" | "search"; onHome: () => void; onSearch: () => void; onDiscounts: () => void }) {
+  return <nav className="prototype-nav home-nav" aria-label="Navegação principal"><button className={active === "home" ? "active" : ""} type="button" onClick={onHome}><span>⌂</span><small>Início</small></button><button className={active === "search" ? "active" : ""} type="button" onClick={onSearch}><Search size={17} /><small>Buscar</small></button><button type="button" onClick={onDiscounts}><span>%</span><small>Descontos</small></button><button type="button" onClick={() => toast.info("Seus favoritos aparecerão aqui.")}><Heart size={17} /><small>Favoritos</small></button></nav>;
 }

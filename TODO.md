@@ -25,6 +25,11 @@
 - [x] O profissional deve editar os recursos de acessibilidade exibidos em seu perfil.
 - [ ] Persistir agenda, serviços, disponibilidade e dados de perfil no banco de dados.
 
+## Atualização visual e ofertas
+- [x] Alinhar as telas ao storyboard rosa/roxo: splash, onboarding, login, home, lista, perfil, agenda, confirmação, histórico e avaliação.
+- [x] Criar a página de descontos com banner ilustrado, ofertas próximas e acesso ao agendamento.
+- [x] Incorporar assets ilustrados do BeautyCare em home, profissionais e ofertas.
+
 ## Próximas evoluções
 - [ ] Conectar cadastro/autenticação e persistência Drizzle/tRPC.
 - [ ] Adicionar notificações de confirmação, alteração, cancelamento e lembrete.
