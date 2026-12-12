@@ -30,4 +30,4 @@ pnpm dev
 
 Endpoints disponíveis: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh` e `POST /api/auth/logout`. Login possui limites por IP e por e-mail; cadastro possui limite por IP. Rotas tRPC que usam `protectedProcedure` aceitam tanto OAuth quanto login local.
 
-Se o frontend for publicado no GitHub Pages e o backend em Railway/Render, defina `VITE_API_URL` no ambiente de build do frontend apontando para a URL HTTPS do backend e defina `FRONTEND_ORIGIN` com a URL exata do Pages.
+Se o frontend for publicado no GitHub Pages e o backend em Railway/Render, defina `VITE_API_URL` no ambiente de build do frontend apontando para a URL HTTPS do backend. Em `FRONTEND_ORIGIN`, use somente a origem (esquema + domínio), sem o caminho do repositório, por exemplo `https://jesualdocruz-rgb.github.io`; o navegador não envia `/BeautyCare-Acess-vel-projeto-` no cabeçalho `Origin`.
