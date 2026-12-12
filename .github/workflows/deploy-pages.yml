@@ -39,6 +39,7 @@ jobs:
       - name: Build frontend for GitHub Pages
         env:
           GITHUB_ACTIONS: "true"
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: pnpm build
 
       - name: Upload Pages artifact
