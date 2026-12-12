@@ -57,8 +57,21 @@ function PurpleButton({ children, onClick, variant = "primary", type = "button" 
   return <button type={type} className={`purple-button ${variant}`} onClick={onClick}>{children}</button>;
 }
 
-function Field({ label, placeholder, icon, type = "text" }: { label: string; placeholder: string; icon?: React.ReactNode; type?: string }) {
-  return <label className="prototype-field"><span>{label}</span><div>{icon}{<input type={type} placeholder={placeholder} />}</div></label>;
+function Field({ label, placeholder, icon, type = "text", value, onChange }: { label: string; placeholder: string; icon?: React.ReactNode; type?: string; value?: string; onChange?: (value: string) => void }) {
+  return <label className="prototype-field"><span>{label}</span><div>{icon}{<input type={type} placeholder={placeholder} value={value} onChange={event => onChange?.(event.target.value)} />}</div></label>;
+}
+
+async function localAuthRequest(path: string, payload: Record<string, string>) {
+  const apiBase = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+  const response = await fetch(`${apiBase}/api/auth/${path}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? "Não foi possível concluir a operação.");
+  return body as { user?: { name?: string } };
 }
 
 export default function Home() {
@@ -68,6 +81,28 @@ export default function Home() {
   const [category, setCategory] = useState("Todas as categorias");
   const [selectedDate, setSelectedDate] = useState("20/08/2026");
   const [selectedTime, setSelectedTime] = useState("15:00");
+  const [currentUserName, setCurrentUserName] = useState("Maria");
+
+  const loginLocal = async (email: string, password: string) => {
+    try {
+      const result = await localAuthRequest("login", { email, password });
+      setCurrentUserName(result.user?.name || email.split("@")[0]);
+      setScreen("home");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível entrar.");
+    }
+  };
+
+  const signupLocal = async (name: string, email: string, password: string) => {
+    try {
+      await localAuthRequest("register", { name, email, password });
+      setCurrentUserName(name);
+      toast.success("Conta criada com sucesso.");
+      setScreen("home");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível criar a conta.");
+    }
+  };
 
   const filteredProfessionals = professionals.filter(item => {
     const text = `${item.name} ${item.specialty} ${item.location}`.toLocaleLowerCase("pt-BR");
@@ -88,9 +123,9 @@ export default function Home() {
     {screen === "onboarding1" && <OnboardingPage step={1} title="Serviços de Beleza Perto de Você" text="Encontre profissionais acessíveis e qualificados para cuidar de você." image={assetUrl("beautycare-1.webp")} onBack={() => setScreen("splash")} onNext={() => setScreen("onboarding2")} />}
     {screen === "onboarding2" && <OnboardingPage step={2} title="Profissionais Acessíveis e Qualificados" text="Escolha com segurança, agende com facilidade e aproveite seu momento." image={assetUrl("beautycare-1.webp")} onBack={() => setScreen("onboarding1")} onNext={() => setScreen("welcome")} />}
     {screen === "login" && <LoginPage onLogin={() => setScreen("welcome")} onSignup={() => setScreen("signup")} />}
-    {screen === "welcome" && <WelcomePage onBack={() => setScreen("onboarding2")} onSignup={() => setScreen("signup")} onLogin={() => setScreen("home")} />}
-    {screen === "signup" && <SignupPage onBack={() => setScreen("welcome")} onComplete={() => setScreen("home")} />}
-    {screen === "home" && <HomePage onSearch={() => setScreen("search")} onDiscounts={() => setScreen("discounts")} onOpen={openProfile} />}
+    {screen === "welcome" && <WelcomePage onBack={() => setScreen("onboarding2")} onSignup={() => setScreen("signup")} onLogin={loginLocal} />}
+    {screen === "signup" && <SignupPage onBack={() => setScreen("welcome")} onComplete={signupLocal} />}
+    {screen === "home" && <HomePage userName={currentUserName} onSearch={() => setScreen("search")} onDiscounts={() => setScreen("discounts")} onOpen={openProfile} />}
     {screen === "search" && <SearchPage query={query} setQuery={setQuery} professionals={filteredProfessionals} onFilter={() => setScreen("filters")} onOpen={openProfile} onPro={() => setScreen("pro")} onHome={() => setScreen("home")} onDiscounts={() => setScreen("discounts")} />}
     {screen === "filters" && <FiltersPage category={category} setCategory={setCategory} onBack={() => setScreen("search")} onApply={() => setScreen("search")} />}
     {screen === "profile" && <ProfilePage professional={selectedProfessional} onBack={() => setScreen("search")} onBook={() => setScreen("schedule")} />}
@@ -112,8 +147,8 @@ function OnboardingPage({ step, title, text, image, onBack, onNext }: { step: nu
   return <PrototypePage className="onboarding-page"><PageBack onClick={onBack} /><div className="onboarding-image"><img src={image} alt="Profissional de beleza oferecendo atendimento inclusivo" /></div><h1 className="prototype-title">{title}</h1><p className="prototype-subtitle">{text}</p><PurpleButton onClick={onNext}>PRÓXIMO <ArrowRight size={14} /></PurpleButton><div className="onboarding-dots"><i className={step === 1 ? "active" : ""} /><i className={step === 2 ? "active" : ""} /><i /></div></PrototypePage>;
 }
 
-function HomePage({ onSearch, onDiscounts, onOpen }: { onSearch: () => void; onDiscounts: () => void; onOpen: (professional: Professional) => void }) {
-  return <PrototypePage className="home-page"><div className="app-topbar"><button className="prototype-icon-button" type="button" onClick={() => toast.info("Menu em breve.")}><Menu size={18} /></button><strong><span className="topbar-heart">♡</span> Home</strong><button className="prototype-icon-button" type="button" onClick={() => toast.info("Notificações em breve.")}><Heart size={17} /></button></div><div className="home-welcome"><div><p>Olá, Maria</p><span>Vamos cuidar de você hoje?</span></div><span className="home-user"><UserRound size={18} /></span></div><div className="home-hero"><div><strong>Seu momento<br />de beleza</strong><small>Encontre cuidado perto de você.</small></div><img src={assetUrl("beautycare-1.webp")} alt="Mulheres em um atendimento de beleza inclusivo" /></div><button className="home-search" type="button" onClick={onSearch}><Search size={16} /> Buscar serviços...</button><div className="home-categories"><button type="button" onClick={onSearch}><span>✂</span><small>Corte</small></button><button type="button" onClick={onSearch}><span>♧</span><small>Manicure</small></button><button type="button" onClick={onSearch}><span>✦</span><small>Massagem</small></button></div><div className="home-section-heading"><strong>Profissionais perto de você</strong><button type="button" onClick={onSearch}>Ver todos <ArrowRight size={12} /></button></div><button className="home-pro-card" type="button" onClick={() => onOpen(professionals[0])}><img src={professionals[0].image} alt="Ana Bella" /><span><strong>Ana Bella</strong><small>Cabelo e maquiagem</small><em><Star size={10} fill="currentColor" /> 4.9 · 1,6 km</em></span><ArrowRight size={15} /></button><button className="discount-banner" type="button" onClick={onDiscounts}><span>OFERTA ESPECIAL</span><strong>Cuide de você<br />com até 30% OFF</strong><small>Ver descontos <ArrowRight size={12} /></small><img src={assetUrl("beautycare-3.webp")} alt="Oferta de beleza" /></button><HomeNav active="home" onHome={() => {}} onSearch={onSearch} onDiscounts={onDiscounts} /></PrototypePage>;
+function HomePage({ userName, onSearch, onDiscounts, onOpen }: { userName: string; onSearch: () => void; onDiscounts: () => void; onOpen: (professional: Professional) => void }) {
+  return <PrototypePage className="home-page"><div className="app-topbar"><button className="prototype-icon-button" type="button" onClick={() => toast.info("Menu em breve.")}><Menu size={18} /></button><strong><span className="topbar-heart">♡</span> Home</strong><button className="prototype-icon-button" type="button" onClick={() => toast.info("Notificações em breve.")}><Heart size={17} /></button></div><div className="home-welcome"><div><p>Olá, {userName}</p><span>Vamos cuidar de você hoje?</span></div><span className="home-user"><UserRound size={18} /></span></div><div className="home-hero"><div><strong>Seu momento<br />de beleza</strong><small>Encontre cuidado perto de você.</small></div><img src={assetUrl("beautycare-1.webp")} alt="Mulheres em um atendimento de beleza inclusivo" /></div><button className="home-search" type="button" onClick={onSearch}><Search size={16} /> Buscar serviços...</button><div className="home-categories"><button type="button" onClick={onSearch}><span>✂</span><small>Corte</small></button><button type="button" onClick={onSearch}><span>♧</span><small>Manicure</small></button><button type="button" onClick={onSearch}><span>✦</span><small>Massagem</small></button></div><div className="home-section-heading"><strong>Profissionais perto de você</strong><button type="button" onClick={onSearch}>Ver todos <ArrowRight size={12} /></button></div><button className="home-pro-card" type="button" onClick={() => onOpen(professionals[0])}><img src={professionals[0].image} alt="Ana Bella" /><span><strong>Ana Bella</strong><small>Cabelo e maquiagem</small><em><Star size={10} fill="currentColor" /> 4.9 · 1,6 km</em></span><ArrowRight size={15} /></button><button className="discount-banner" type="button" onClick={onDiscounts}><span>OFERTA ESPECIAL</span><strong>Cuide de você<br />com até 30% OFF</strong><small>Ver descontos <ArrowRight size={12} /></small><img src={assetUrl("beautycare-3.webp")} alt="Oferta de beleza" /></button><HomeNav active="home" onHome={() => {}} onSearch={onSearch} onDiscounts={onDiscounts} /></PrototypePage>;
 }
 
 function DiscountsPage({ onBack, onOpen }: { onBack: () => void; onOpen: (professional: Professional) => void }) {
@@ -124,12 +159,18 @@ function LoginPage({ onLogin, onSignup }: { onLogin: () => void; onSignup: () =>
   return <PrototypePage className="login-page"><BrandLogo /><BeautyArt /><p className="login-caption">Seu momento, sua beleza.</p><div className="login-actions"><PurpleButton onClick={onLogin}>ENTRAR</PurpleButton><PurpleButton variant="outline" onClick={onSignup}>CRIAR CONTA</PurpleButton></div></PrototypePage>;
 }
 
-function WelcomePage({ onBack, onSignup, onLogin }: { onBack: () => void; onSignup: () => void; onLogin: () => void }) {
-  return <PrototypePage><PageBack onClick={onBack} /><BrandLogo compact /><h1 className="prototype-title">Bem-vindo de volta!</h1><p className="prototype-subtitle">Entre para encontrar profissionais perto de você.</p><form className="prototype-form" onSubmit={event => { event.preventDefault(); onLogin(); }}><Field label="E-mail" placeholder="Digite seu e-mail" icon={<Mail size={13} />} type="email" /><Field label="Senha" placeholder="Digite sua senha" icon={<LockKeyhole size={13} />} type="password" /><button className="forgot-link" type="button">Esqueci minha senha</button><PurpleButton type="submit">ENTRAR</PurpleButton></form><p className="bottom-prompt">Ainda não possui uma conta?</p><button className="text-link" type="button" onClick={onSignup}>Criar conta</button></PrototypePage>;
+function WelcomePage({ onBack, onSignup, onLogin }: { onBack: () => void; onSignup: () => void; onLogin: (email: string, password: string) => Promise<void> }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  return <PrototypePage><PageBack onClick={onBack} /><BrandLogo compact /><h1 className="prototype-title">Bem-vindo de volta!</h1><p className="prototype-subtitle">Entre para encontrar profissionais perto de você.</p><form className="prototype-form" onSubmit={event => { event.preventDefault(); void onLogin(email, password); }}><Field label="E-mail" placeholder="Digite seu e-mail" icon={<Mail size={13} />} type="email" value={email} onChange={setEmail} /><Field label="Senha" placeholder="Digite sua senha" icon={<LockKeyhole size={13} />} type="password" value={password} onChange={setPassword} /><button className="forgot-link" type="button">Esqueci minha senha</button><PurpleButton type="submit">ENTRAR</PurpleButton></form><p className="bottom-prompt">Ainda não possui uma conta?</p><button className="text-link" type="button" onClick={onSignup}>Criar conta</button></PrototypePage>;
 }
 
-function SignupPage({ onBack, onComplete }: { onBack: () => void; onComplete: () => void }) {
-  return <PrototypePage><PageBack onClick={onBack} /><BrandLogo compact /><h1 className="prototype-title">Crie sua conta</h1><p className="prototype-subtitle">Preencha os dados abaixo para começar.</p><form className="prototype-form signup-form" onSubmit={event => { event.preventDefault(); onComplete(); }}><Field label="Nome completo" placeholder="Digite seu nome" icon={<UserRound size={13} />} /><Field label="E-mail" placeholder="Digite seu e-mail" icon={<Mail size={13} />} type="email" /><Field label="Telefone" placeholder="(00) 00000-0000" icon={<Phone size={13} />} /><Field label="Senha" placeholder="Crie uma senha" icon={<LockKeyhole size={13} />} type="password" /><Field label="Confirme sua senha" placeholder="Digite novamente" icon={<LockKeyhole size={13} />} type="password" /><PurpleButton type="submit">CRIAR CONTA</PurpleButton></form><p className="terms-copy">Ao criar sua conta, você concorda com nossos termos de uso.</p></PrototypePage>;
+function SignupPage({ onBack, onComplete }: { onBack: () => void; onComplete: (name: string, email: string, password: string) => Promise<void> }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  return <PrototypePage><PageBack onClick={onBack} /><BrandLogo compact /><h1 className="prototype-title">Crie sua conta</h1><p className="prototype-subtitle">Preencha os dados abaixo para começar.</p><form className="prototype-form signup-form" onSubmit={event => { event.preventDefault(); if (password !== confirmation) { toast.error("As senhas não coincidem."); return; } void onComplete(name, email, password); }}><Field label="Nome completo" placeholder="Digite seu nome" icon={<UserRound size={13} />} value={name} onChange={setName} /><Field label="E-mail" placeholder="Digite seu e-mail" icon={<Mail size={13} />} type="email" value={email} onChange={setEmail} /><Field label="Telefone" placeholder="(00) 00000-0000" icon={<Phone size={13} />} /><Field label="Senha" placeholder="Crie uma senha" icon={<LockKeyhole size={13} />} type="password" value={password} onChange={setPassword} /><Field label="Confirme sua senha" placeholder="Digite novamente" icon={<LockKeyhole size={13} />} type="password" value={confirmation} onChange={setConfirmation} /><PurpleButton type="submit">CRIAR CONTA</PurpleButton></form><p className="terms-copy">Ao criar sua conta, você concorda com nossos termos de uso.</p></PrototypePage>;
 }
 
 function SearchPage({ query, setQuery, professionals: results, onFilter, onOpen, onPro, onHome, onDiscounts }: { query: string; setQuery: (value: string) => void; professionals: Professional[]; onFilter: () => void; onOpen: (professional: Professional) => void; onPro: () => void; onHome: () => void; onDiscounts: () => void }) {

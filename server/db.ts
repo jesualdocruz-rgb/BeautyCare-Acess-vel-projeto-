@@ -1,7 +1,13 @@
-import { eq } from "drizzle-orm";
+import crypto from "node:crypto";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
-import { InsertUser, users } from "../drizzle/schema";
+import {
+  authSessions,
+  InsertUser,
+  localCredentials,
+  users,
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 // The managed database closes a connection after about 340 seconds without
@@ -131,6 +137,96 @@ export async function getUserByOpenId(openId: string) {
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
 
   return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getUserById(id: number) {
+  const database = await getDb();
+  if (!database) return undefined;
+  const result = await database.select().from(users).where(eq(users.id, id)).limit(1);
+  return result[0];
+}
+
+export async function getLocalAccountByEmail(email: string) {
+  const database = await getDb();
+  if (!database) throw new Error("Database is not available");
+
+  const result = await database
+    .select({ user: users, credentials: localCredentials })
+    .from(localCredentials)
+    .innerJoin(users, eq(localCredentials.userId, users.id))
+    .where(eq(localCredentials.email, email))
+    .limit(1);
+
+  return result[0];
+}
+
+export async function createLocalAccount(input: {
+  name: string;
+  email: string;
+  passwordHash: string;
+}) {
+  const database = await getDb();
+  if (!database) throw new Error("Database is not available");
+
+  return database.transaction(async tx => {
+    const inserted = await tx.insert(users).values({
+      openId: `local_${crypto.randomUUID()}`,
+      name: input.name,
+      email: input.email,
+      loginMethod: "local",
+      role: "user",
+      lastSignedIn: new Date(),
+    });
+    const userId = Number(inserted[0].insertId);
+
+    await tx.insert(localCredentials).values({
+      userId,
+      email: input.email,
+      passwordHash: input.passwordHash,
+    });
+
+    const result = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+    return result[0];
+  });
+}
+
+export async function markUserSignedIn(userId: number) {
+  const database = await getDb();
+  if (!database) throw new Error("Database is not available");
+  await database.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, userId));
+}
+
+export async function createAuthSession(input: {
+  id: string;
+  userId: number;
+  refreshTokenHash: string;
+  expiresAt: Date;
+}) {
+  const database = await getDb();
+  if (!database) throw new Error("Database is not available");
+  await database.insert(authSessions).values(input);
+}
+
+export async function getActiveAuthSession(id: string, refreshTokenHash: string) {
+  const database = await getDb();
+  if (!database) throw new Error("Database is not available");
+  const result = await database
+    .select()
+    .from(authSessions)
+    .where(and(
+      eq(authSessions.id, id),
+      eq(authSessions.refreshTokenHash, refreshTokenHash),
+      isNull(authSessions.revokedAt),
+      gt(authSessions.expiresAt, new Date()),
+    ))
+    .limit(1);
+  return result[0];
+}
+
+export async function revokeAuthSession(id: string) {
+  const database = await getDb();
+  if (!database) throw new Error("Database is not available");
+  await database.update(authSessions).set({ revokedAt: new Date() }).where(eq(authSessions.id, id));
 }
 
 // TODO: add feature queries here as your schema grows.
